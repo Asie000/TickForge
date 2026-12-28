@@ -1,0 +1,22 @@
+services:
+  tickforge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tickforge:latest
+    container_name: tickforge
+    ports:
+      - "8080:8080"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -XX:+UseG1GC"
+      SERVER_ADDRESS: "0.0.0.0"
+      TICKFORGE_MARKET_FEEDMODE: "MOCK"
+      # 通过局域网 IP 访问时请将对应主机名/IP 追加到白名单，或设置 TICKFORGE_API_TOKEN 强校验
+      TICKFORGE_ALLOWED_HOSTS: "${TICKFORGE_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      # 建议部署时设置访问令牌：TICKFORGE_API_TOKEN: "your-strong-token"
+    volumes:
+      - tickforge-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  tickforge-data:
