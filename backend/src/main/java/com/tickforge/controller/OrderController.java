@@ -77,6 +77,31 @@ public class OrderController {
         );
     }
 
+    @PostMapping("/orders/cancel-all")
+    public Map<String, Object> cancelAll(@RequestParam(required = false) String symbol) {
+        String filterSym = (symbol == null || symbol.isBlank()) ? null : symbol.trim().toUpperCase(java.util.Locale.ROOT);
+        List<OrderView> active = runtime.listOrders(filterSym, null, 500).stream()
+                .filter(o -> "NEW".equals(o.status()) || "PARTIALLY_FILLED".equals(o.status()) || "PENDING_NEW".equals(o.status()))
+                .toList();
+        int canceled = 0;
+        int failed = 0;
+        List<Long> canceledIds = new java.util.ArrayList<>();
+        for (OrderView o : active) {
+            try {
+                CommandResult cr = runtime.cancelOrder(o.symbol(), o.orderId());
+                if (cr.success() && cr.cancelResult() != null) {
+                    canceled++;
+                    canceledIds.add(o.orderId());
+                } else {
+                    failed++;
+                }
+            } catch (Exception e) {
+                failed++;
+            }
+        }
+        return Map.of("total", active.size(), "canceled", canceled, "failed", failed, "canceledIds", canceledIds);
+    }
+
     @GetMapping("/orders")
     public List<OrderView> orders(@RequestParam(required = false) String symbol,
                                   @RequestParam(required = false) String status,

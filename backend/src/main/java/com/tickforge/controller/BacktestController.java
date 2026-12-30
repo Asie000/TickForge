@@ -2,6 +2,7 @@ package com.tickforge.controller;
 
 import com.tickforge.quantlog.backtest.BacktestModels;
 import com.tickforge.quantlog.backtest.BacktestService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,5 +53,10 @@ public class BacktestController {
     @GetMapping("/runs/{id}")
     public BacktestModels.Result detail(@PathVariable long id) {
         return backtestService.runDetail(id);
+    }
+
+    @DeleteMapping("/runs/{id}")
+    public Map<String, Object> delete(@PathVariable long id) {
+        return backtestService.deleteRun(id);
     }
 }

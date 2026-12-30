@@ -91,6 +91,10 @@ export async function cancelOrder(orderId: number, symbol: string): Promise<{ su
   return (await http.post(`/api/orders/${orderId}/cancel`, null, { params: { symbol } })).data
 }
 
+export async function cancelAllOrders(symbol?: string): Promise<{ total: number; canceled: number; failed: number; canceledIds: number[] }> {
+  return (await http.post('/api/orders/cancel-all', null, { params: symbol ? { symbol } : undefined })).data
+}
+
 export async function getOrders(symbol?: string, limit = 200): Promise<OrderView[]> {
   return (await http.get('/api/orders', { params: { symbol, limit } })).data
 }

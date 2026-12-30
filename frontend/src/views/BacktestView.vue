@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { dispose, init, OverlayMode, registerOverlay, type Chart, type KLineData } from 'klinecharts'
 import {
+  deleteBacktestRun,
   getBacktestRunDetail,
   getBacktestRuns,
   getStrategies,
@@ -167,6 +168,38 @@ async function handleOptimize() {
 function applyOptimizeItem(item: OptimizeItem) {
   handleRun(item.params)
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+async function removeHistoryRun(id: number) {
+  try {
+    await deleteBacktestRun(id)
+    recentRuns.value = recentRuns.value.filter((x) => x.id !== id)
+    if (result.value?.runId === id) result.value = null
+  } catch (e: any) {
+    errorMsg.value = e?.message || '删除回测记录失败'
+  }
+}
+
+function exportBacktestTradesCsv() {
+  if (!result.value?.trades?.length) return
+  const headers = ['barTime', 'side', 'price', 'qty', 'fee', 'realizedPnl', 'reason']
+  const esc = (v: any) => {
+    const s = String(v ?? '')
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [headers.join(',')]
+  for (const t of result.value.trades as any[]) {
+    lines.push(headers.map((h) => esc(t[h])).join(','))
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `tickforge-bt-${result.value.summary.symbol}-${result.value.summary.strategy}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 async function loadRecentRuns() {
@@ -565,24 +598,32 @@ function paramSummary(params: Record<string, any>) {
             <button class="text-[11px] text-sky-400 hover:text-sky-300" @click="loadRecentRuns">刷新</button>
           </div>
           <div class="space-y-1.5">
-            <button
+            <div
               v-for="r in recentRuns"
               :key="r.id"
-              class="flex w-full items-center justify-between rounded bg-slate-900/80 px-2.5 py-2 text-left text-xs transition hover:bg-slate-800"
+              class="flex w-full items-center gap-1.5 rounded bg-slate-900/80 px-2.5 py-2 text-left text-xs transition hover:bg-slate-800"
               :class="result?.runId === r.id ? 'ring-1 ring-sky-500/60' : ''"
-              @click="loadHistoryRun(r.id)"
             >
-              <div>
-                <div class="font-medium text-slate-200">{{ r.symbol }} · {{ r.strategy_name }}</div>
-                <div class="mt-0.5 text-[10px] text-slate-500">{{ (r.start_date || '').slice(0, 10) }} ~ {{ (r.end_date || '').slice(0, 10) }} · {{ r.interval }}</div>
-              </div>
-              <div class="text-right font-mono">
-                <div :class="changeClass(toNum(r.total_return_pct), market.upIsRed)">
-                  {{ toNum(r.total_return_pct) > 0 ? '+' : '' }}{{ Number(r.total_return_pct).toFixed(2) }}%
+              <button class="flex flex-1 items-center justify-between text-left" @click="loadHistoryRun(r.id)">
+                <div>
+                  <div class="font-medium text-slate-200">{{ r.symbol }} · {{ r.strategy_name }}</div>
+                  <div class="mt-0.5 text-[10px] text-slate-500">{{ (r.start_date || '').slice(0, 10) }} ~ {{ (r.end_date || '').slice(0, 10) }} · {{ r.interval }}</div>
                 </div>
-                <div class="text-[10px] text-slate-500">夏普 {{ r.sharpe_ratio ? Number(r.sharpe_ratio).toFixed(2) : '--' }}</div>
-              </div>
-            </button>
+                <div class="text-right font-mono">
+                  <div :class="changeClass(toNum(r.total_return_pct), market.upIsRed)">
+                    {{ toNum(r.total_return_pct) > 0 ? '+' : '' }}{{ Number(r.total_return_pct).toFixed(2) }}%
+                  </div>
+                  <div class="text-[10px] text-slate-500">夏普 {{ r.sharpe_ratio ? Number(r.sharpe_ratio).toFixed(2) : '--' }}</div>
+                </div>
+              </button>
+              <button
+                class="shrink-0 rounded px-1.5 py-1 text-[11px] text-slate-500 hover:bg-rose-500/20 hover:text-rose-300"
+                title="删除该回测记录"
+                @click.stop="removeHistoryRun(r.id)"
+              >
+                ×
+              </button>
+            </div>
             <div v-if="!recentRuns.length" class="py-4 text-center text-xs text-slate-500">尚无历史回测记录</div>
           </div>
         </div>
@@ -736,10 +777,19 @@ function paramSummary(params: Record<string, any>) {
           <div class="tf-card overflow-hidden">
             <div class="flex items-center justify-between border-b border-tf-border px-4 py-2.5">
               <span class="text-sm font-semibold text-slate-200">历史 K 线买卖点回标 ({{ klineBarCount }} 根)</span>
+              <div class="flex items-center gap-3">
+              <button
+                v-if="result?.trades?.length"
+                class="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-sky-500/50 hover:text-sky-300"
+                @click="exportBacktestTradesCsv"
+              >
+                导出交易 CSV
+              </button>
               <label class="flex cursor-pointer items-center gap-1.5 text-xs text-slate-300">
                 <input v-model="showMarks" type="checkbox" class="accent-sky-500" />
                 显示买卖点 (B 买 / S 卖)
               </label>
+              </div>
             </div>
             <div ref="klineChartRef" class="h-[380px] w-full" />
           </div>

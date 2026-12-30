@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
-import { cancelOrder, getAccount, getOrders, getTrades, submitOrder } from '@/api/market'
+import { cancelAllOrders, cancelOrder, getAccount, getOrders, getTrades, submitOrder } from '@/api/market'
 import { marketSocket } from './market'
 import type {
   AccountSummary,
@@ -171,6 +171,19 @@ export const useTradingStore = defineStore('trading', () => {
     return res
   }
 
+  async function cancelAll(symbol?: string) {
+    const res = await cancelAllOrders(symbol)
+    await Promise.all([refreshAccount(), refreshOrders()])
+    if (res.canceled > 0) {
+      pushToast('info', '一键撤单完成', `已撤 ${res.canceled} 笔${res.failed > 0 ? `，失败 ${res.failed} 笔` : ''}`)
+    } else if (res.total === 0) {
+      pushToast('info', '当前无活跃挂单', symbol ? `${symbol} 暂无可撤委托` : '全部标的暂无可撤委托')
+    } else {
+      pushToast('error', '撤单未成功', `共尝试 ${res.total} 笔，均未能撤销`)
+    }
+    return res
+  }
+
   function onUserTrade(fn: (symbol: string) => void): () => void {
     tradeListeners.push(fn)
     return () => {
@@ -202,6 +215,7 @@ export const useTradingStore = defineStore('trading', () => {
     boot,
     placeOrder,
     cancel,
+    cancelAll,
     onUserTrade,
   }
 })

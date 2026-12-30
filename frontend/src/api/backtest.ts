@@ -119,3 +119,7 @@ export async function getBacktestRuns(limit = 15): Promise<BacktestRunRow[]> {
 export async function getBacktestRunDetail(id: number): Promise<BacktestResult> {
   return (await http.get(`/api/backtest/runs/${id}`)).data
 }
+
+export async function deleteBacktestRun(id: number): Promise<{ ok: boolean; id: number }> {
+  return (await http.delete(`/api/backtest/runs/${id}`)).data
+}

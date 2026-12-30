@@ -36,6 +36,28 @@ async function handleSettle() {
   }
 }
 
+function exportTradesCsv() {
+  if (!trading.trades.length) return
+  const headers = ['trade_id', 'executed_at', 'symbol', 'price', 'qty', 'fee_buyer', 'fee_seller']
+  const esc = (v: any) => {
+    const s = String(v ?? '')
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [headers.join(',')]
+  for (const t of trading.trades as any[]) {
+    lines.push(headers.map((h) => esc(t[h])).join(','))
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `tickforge-trades-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function tradeSideLabel(row: any) {
   const buyBot = row.buy_order_id < 0
   const sellBot = row.sell_order_id < 0
@@ -91,6 +113,20 @@ function tradeSideLabel(row: any) {
           @click="handleSettle"
         >
           {{ settling ? '清算中...' : 'T+1 日结测试' }}
+        </button>
+        <button
+          v-if="openOrders.length > 0"
+          class="rounded border border-rose-500/40 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/20"
+          @click="trading.cancelAll()"
+        >
+          一键全撤 ({{ openOrders.length }})
+        </button>
+        <button
+          v-if="activeTab === 'trades' && trading.trades.length > 0"
+          class="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/50 hover:text-sky-300"
+          @click="exportTradesCsv"
+        >
+          导出 CSV
         </button>
         <button
           class="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-400 hover:text-slate-200"

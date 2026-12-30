@@ -264,6 +264,13 @@ public class BacktestService {
         return r;
     }
 
+    public Map<String, Object> deleteRun(long id) {
+        if (!repository.deleteById(id)) {
+            throw new IllegalArgumentException("回测记录不存在: " + id);
+        }
+        return Map.of("ok", true, "id", id);
+    }
+
     /**
      * 历史 K 线加载：优先读本地 SQLite 缓存；覆盖不足时自动从腾讯/东财拉取并写入缓存，绝不触碰模拟盘实时图。
      */

@@ -132,6 +132,21 @@ public class BacktestHistoryRepository {
         }
     }
 
+    public boolean deleteById(long id) {
+        Future<Integer> future = writer.submit(() ->
+                txTemplate.execute(status -> {
+                    jdbc.update("DELETE FROM backtest_result_detail WHERE run_id=?", id);
+                    return jdbc.update("DELETE FROM backtest_run WHERE id=?", id);
+                })
+        );
+        try {
+            Integer deleted = future.get(10, TimeUnit.SECONDS);
+            return deleted != null && deleted > 0;
+        } catch (Exception e) {
+            throw new IllegalStateException("删除回测记录失败: " + e.getMessage(), e);
+        }
+    }
+
     private Map<String, Object> readMap(String json) {
         try {
             return objectMapper.readValue(json, new TypeReference<>() {});
